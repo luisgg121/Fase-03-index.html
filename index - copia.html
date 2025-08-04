@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Consulta de Predicción</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 40px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin-top: 10px;
+        }
+
+        #result {
+            margin-top: 20px;
+            white-space: pre-wrap;
+            background: #f0f0f0;
+            padding: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🔮 Consulta de Predicción</h1>
+    <p>Introduce los datos en formato JSON:</p>
+    <textarea id="inputData">[{"pixel1": 0, "pixel2": 255, "pixel3": 0, ..., "pixel784": 0}]</textarea>
+    <br>
+    <button onclick="sendData()">Enviar</button>
+
+    <div id="result"></div>
+
+    <script>
+        async function sendData() {
+            const input = document.getElementById("inputData").value;
+            try {
+                const response = await fetch("http://127.0.0.1:5000/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: input
+                });
+                const result = await response.json();
+                document.getElementById("result").innerText = JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById("result").innerText = "Error: " + error;
+            }
+        }
+    </script>
+</body>
+
+</html>

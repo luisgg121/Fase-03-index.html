@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Predicción con imagen</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2em;
+        }
+
+        #dropzone {
+            border: 3px dashed #888;
+            padding: 4em;
+            text-align: center;
+            margin-bottom: 1em;
+            background: #f0f0f0;
+            border-radius: 10px;
+            font-size: 1.2em;
+            color: #444;
+            cursor: pointer;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            display: none;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            font-family: monospace;
+            margin-top: 1em;
+        }
+
+        button {
+            margin-top: 1em;
+            padding: 0.5em 1em;
+        }
+
+        pre {
+            background: #f4f4f4;
+            padding: 1em;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Arrastra y suelta una imagen para convertirla en JSON </h1>
+
+    <div id="dropzone">📁 Arrastra aquí una imagen de 28×28 píxeles</div>
+    <canvas id="canvas" width="28" height="28"></canvas>
+
+    <textarea id="jsonOutput" placeholder="Aquí aparecerá el objeto JSON generado..."></textarea>
+    <button onclick="enviar()">Enviar a /predict</button>
+
+    <h2>Respuesta del modelo</h2>
+    <pre id="respuesta">Esperando datos...</pre>
+
+    <textarea>
+        Label   Class
+        0       T-shirt/top
+        1       Trouser
+        2       Pullover
+        3       Dress
+        4       Coat
+        5       Sandal
+        6       Shirt
+        7       Sneaker
+        8       Bag
+        9       Ankle boot
+    </textarea>
+
+    <script>
+        const dropzone = document.getElementById("dropzone");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        dropzone.addEventListener("dragover", e => e.preventDefault());
+        dropzone.addEventListener("drop", e => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (!file.type.startsWith("image/")) {
+                alert("Por favor, arrastra una imagen.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                const img = new Image();
+                img.onload = function () {
+                    ctx.clearRect(0, 0, 28, 28);
+                    ctx.drawImage(img, 0, 0, 28, 28);
+                    const imageData = ctx.getImageData(0, 0, 28, 28).data;
+                    const json = {};
+                    for (let i = 0; i < 784; i++) {
+                        const r = imageData[i * 4];
+                        const g = imageData[i * 4 + 1];
+                        const b = imageData[i * 4 + 2];
+                        const gray = (r + g + b) / 3 / 255;
+                        json[`pixel${i + 1}`] = parseFloat(gray.toFixed(2));
+                    }
+                    document.getElementById("jsonOutput").value = JSON.stringify(json, null, 2);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        async function enviar() {
+            const input = document.getElementById("jsonOutput").value;
+            let datos;
+            try {
+                datos = JSON.parse(input);
+            } catch (err) {
+                document.getElementById("respuesta").textContent = "JSON inválido: " + err.message;
+                return;
+            }
+
+            try {
+                const res = await fetch("https://mi-api-modelo.onrender.com/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(datos)
+                });
+
+                if (!res.ok) {
+                    const text = await res.text();
+                    throw new Error("Error del servidor: " + text);
+                }
+
+                const json = await res.json();
+                document.getElementById("respuesta").textContent = JSON.stringify(json, null, 2);
+            } catch (err) {
+                document.getElementById("respuesta").textContent = "Error: " + err.message;
+            }
+        }
+    </script>
+</body>
+
+</html>

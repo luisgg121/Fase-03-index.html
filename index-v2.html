@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Predicción con JSON</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2em; }
+    textarea { width: 100%; height: 200px; font-family: monospace; margin-top: 1em; }
+    button { margin-top: 1em; padding: 0.5em 1em; }
+    #clase { font-size: 2em; margin-top: 1em; color: #007acc; }
+    table { border-collapse: collapse; margin-top: 1em; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 0.5em; text-align: center; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <h1>Enviar objeto JSON a /predict</h1>
+
+  <textarea id="jsonInput" placeholder="Pega aquí el objeto JSON con los 784 píxeles..."></textarea>
+  <button onclick="enviar()">Enviar</button>
+
+  <div id="clase">Clase predicha: —</div>
+  <div id="tabla"></div>
+
+  <script>
+    async function enviar() {
+      const input = document.getElementById("jsonInput").value;
+      let datos;
+      try {
+        datos = JSON.parse(input);
+      } catch (err) {
+        document.getElementById("clase").textContent = "JSON inválido";
+        document.getElementById("tabla").innerHTML = "";
+        return;
+      }
+
+      try {
+        const res = await fetch("https://mi-api-modelo.onrender.com/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datos)
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error("Error del servidor: " + text);
+        }
+
+        const json = await res.json();
+        document.getElementById("clase").textContent = "Clase predicha: " + json.class;
+
+        const probs = json.probabilities;
+        let html = "<table><tr><th>Clase</th><th>Probabilidad</th></tr>";
+        for (let i = 0; i <= 9; i++) {
+          html += `<tr><td>${i}</td><td>${(probs["p" + i][0] * 100).toFixed(2)}%</td></tr>`;
+        }
+        html += "</table>";
+        document.getElementById("tabla").innerHTML = html;
+
+      } catch (err) {
+        document.getElementById("clase").textContent = "Error: " + err.message;
+        document.getElementById("tabla").innerHTML = "";
+      }
+    }
+  </script>
+</body>
+</html>
